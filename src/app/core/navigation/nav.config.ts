@@ -30,6 +30,12 @@ export interface NavGroup {
 
 export const NAV_TOP: NavLink = { label: 'Tableau de bord', path: 'dashboard', icon: 'dashboard', ready: true };
 
+/** Liens principaux de premier niveau (affichés au-dessus des groupes). */
+export const NAV_MAIN: NavLink[] = [
+  NAV_TOP,
+  { label: 'Projets', path: 'projets', icon: 'folder', ready: true },
+];
+
 /**
  * Menu principal : UNIQUEMENT des pages qui existent (menu + sous-menus).
  * Quand un nouveau module est prêt, on ajoute simplement son entrée ici.
@@ -40,7 +46,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Équipe',
     icon: 'users',
     items: [
-      { label: 'Employés', path: 'teams/employees', ready: true },
+      { label: 'Membres', path: 'membres', ready: true },
       { label: 'Charge de travail', path: 'teams/workload', ready: true },
     ],
   },

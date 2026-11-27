@@ -23,19 +23,19 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <!-- Barre mobile : visible uniquement sous le breakpoint lg -->
         <div class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
-          <button type="button" class="icon-btn" aria-label="Open navigation" (click)="layout.openMobile()">
+          <button type="button" class="icon-btn" aria-label="Ouvrir la navigation" (click)="layout.openMobile()">
             <app-icon name="menu" />
           </button>
           <app-logo [size]="28" />
           <span class="font-semibold tracking-tight">WorkManager</span>
-          <button type="button" class="icon-btn ml-auto" aria-label="Search" (click)="layout.openSearch()">
+          <button type="button" class="icon-btn ml-auto" aria-label="Rechercher" (click)="layout.openSearch()">
             <app-icon name="search" />
           </button>
         </div>
 
         <!-- Contenu de la page courante (injecté par le router) -->
-        <main class="scroll-thin min-h-0 flex-1 overflow-y-auto ">
-          <div class="mx-auto flex max-w-[1600px] flex-col gap-4">
+        <main class="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+          <div class="mx-auto flex max-w-[1600px] flex-col gap-6">
             <router-outlet />
           </div>
         </main>

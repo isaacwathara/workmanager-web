@@ -52,7 +52,7 @@
               class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm"
               [id]="'palette-opt-' + indexOf(item)"
               [attr.aria-selected]="indexOf(item) === activeIndex()"
-              [class]="indexOf(item) === activeIndex() ? 'bg-primary/20' : ''"
+              [class]="indexOf(item) === activeIndex() ? 'bg-surface-2' : ''"
               (mouseenter)="activeIndex.set(indexOf(item))"
               (click)="select(item)"
             >

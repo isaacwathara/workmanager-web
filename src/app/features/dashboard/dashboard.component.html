@@ -1,115 +1,262 @@
-<!-- ============ 1. Chiffres clés ============ -->
-<section aria-label="Chiffres clés" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 pb-8">
-  @for (s of stats(); track s.title) {
-    <app-stat-card [title]="s.title" [value]="s.value" [unit]="s.unit ?? ''" [delta]="s.delta" [trend]="s.trend" [note]="s.note" />
-  }
-</section>
+<div class="flex flex-col gap-6">
+  <app-page-header title="Tableau de bord">
+    <ng-container pageMeta>
+      <span class="inline-flex items-center gap-1.5"><app-icon name="clock" [size]="14" /> Mis à jour à {{ updatedAt() | date: 'HH:mm' }}</span>
+      <span class="inline-flex items-center gap-2"><app-avatar-stack [people]="everyone()" [max]="4" /> {{ allTeam().length }} membre(s)</span>
+    </ng-container>
+    <ng-container pageActions>
+      <button type="button" class="btn-primary" (click)="creatingMember.set(true)"><app-icon name="userPlus" [size]="15" /> Inviter</button>
+      <app-menu [items]="headerMenu" ariaLabel="Actions du tableau de bord" (selected)="onHeaderMenu($event)" />
+    </ng-container>
+  </app-page-header>
 
-<!-- ============ 2. Tableau des tâches ============ -->
-<app-panel title="Tableau des projets">
-  <!-- Barre d'outils : vues, recherche, filtre, ajout -->
-  <div class="flex flex-wrap items-center gap-3 px-6 py-4">
-    <div role="tablist" aria-label="Modes d’affichage" class="flex max-w-full overflow-x-auto rounded-full bg-surface-2 p-1">
-      @for (v of views; track v.id) {
-        <button type="button" role="tab" [attr.aria-selected]="view() === v.id" (click)="view.set(v.id)"
-                class="flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors"
-                [class]="view() === v.id ? 'bg-primary text-on-primary' : 'text-muted hover:text-primary-strong'">
-          <app-icon [name]="v.icon" [size]="16" /> {{ v.label }}
-        </button>
-      }
-    </div>
+  <!-- ============ 1. Raccourcis ============ -->
+  <section aria-label="Raccourcis" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (a of quickActions; track a.id) {
+      <button type="button" class="card flex items-center gap-3 p-4 text-left shadow-xs transition hover:border-ink/30 hover:shadow-md" (click)="runQuick(a.id)">
+        <span class="grid size-10 shrink-0 place-items-center rounded-lg" [class]="a.tone"><app-icon [name]="a.icon" [size]="18" /></span>
+        <span class="text-sm font-medium">{{ a.label }}</span>
+      </button>
+    }
+  </section>
 
-    <app-search-field placeholder="Rechercher une tâche" [(value)]="query" />
+  <!-- ============ 2. Chiffres clés ============ -->
+  <section aria-label="Chiffres clés" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <app-stat-card title="Total des projets" [value]="stats().activeProjects" unit="projets actifs" />
+    <app-stat-card title="Total des tâches" [value]="stats().tasks" unit="tâches créées" />
+    <app-stat-card title="En cours" [value]="stats().inProgress" unit="tâches" />
+    <app-stat-card title="Terminées" [value]="stats().done" unit="tâches" />
+  </section>
 
-    <button type="button" class="pill-btn" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())">
-      <app-icon name="filter" class="text-primary-strong" /> Filtrer
-      @if (priority()) {
-        <span class="grid size-5 place-items-center rounded-full bg-primary-strong text-[11px] text-surface">1</span>
-      }
-    </button>
+  <!-- ============ 3. Activité + projets du jour | équipe + réunions ============ -->
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="flex min-w-0 flex-col gap-6">
+      <!-- Carte d'activité : un projet = une barre sur la période choisie -->
+      <app-panel title="Carte d’activité">
+        <div panelActions><app-tabs [tabs]="scales" [(value)]="scale" ariaLabel="Période de la carte d’activité" /></div>
 
-    <button type="button" class="circle-btn-fill ml-auto" aria-label="Ajouter une tâche" title="Ajouter une tâche" (click)="creating.set(true)">
-      <app-icon name="plus" [size]="22" />
-    </button>
-  </div>
+        @if (rows().length === 0) {
+          <app-empty-state icon="timeline" title="Aucun projet sur cette période" text="Choisissez une autre période ou créez un projet.">
+            <button type="button" class="btn-primary" (click)="creatingProject.set(true)"><app-icon name="plus" [size]="15" /> Nouveau projet</button>
+          </app-empty-state>
+        } @else {
+          <div class="scroll-thin overflow-x-auto px-6 pb-5 pt-4">
+            <div class="min-w-[640px] pr-8">
+              <div class="relative">
+                @for (row of rows(); track row.projectId) {
+                  <div class="flex items-center">
+                    <div class="w-32 shrink-0 pr-3">
+                      <button type="button" class="block max-w-full truncate text-left text-xs text-muted transition-colors hover:text-ink" [title]="row.name"
+                              (click)="selectedProjectId.set(row.projectId)">{{ row.name }}</button>
+                    </div>
+                    <div class="relative h-14 flex-1">
+                      <span class="absolute inset-x-0 top-1/2 border-t border-dashed border-line" aria-hidden="true"></span>
+                      <button type="button"
+                              class="absolute top-1/2 flex h-9 -translate-y-1/2 items-center gap-2 overflow-hidden rounded-lg px-2 text-left text-xs font-medium transition hover:brightness-95"
+                              [class]="bar[row.status]" [style.left.%]="row.left" [style.width.%]="row.width"
+                              [attr.aria-label]="row.name + ' : ' + row.label + ', avancement ' + row.progress + ' %'"
+                              [title]="row.name + ' — ' + row.progress + ' % terminé'" (click)="selectedProjectId.set(row.projectId)">
+                        @if (row.width > 22) { <app-avatar-stack [people]="row.people" [max]="2" /> }
+                        <span class="min-w-0 flex-1 truncate">{{ row.label }}</span>
+                        @if (row.width > 12) { <span class="shrink-0 tabular-nums">{{ row.progress }}%</span> }
+                      </button>
+                    </div>
+                  </div>
+                }
+                @if (todayPos() !== null) {
+                  <div class="pointer-events-none absolute inset-y-0 left-32 right-0" aria-hidden="true">
+                    <span class="absolute inset-y-0 w-px bg-ink" [style.left.%]="todayPos()"></span>
+                  </div>
+                }
+              </div>
 
-  @if (showFilters()) {
-    <div class="flex flex-wrap items-center gap-2 px-6 pb-4">
-      <app-filter-select label="Priorité" [options]="priorityOptions" [(value)]="priority" />
-      @if (priority()) {
-        <button type="button" class="text-sm font-medium text-primary-strong hover:underline" (click)="priority.set('')">Effacer les filtres</button>
-      }
-    </div>
-  }
-
-  <div class="border-t border-line p-6">
-    @switch (view()) {
-      @case ('kanban') {
-        @if (filtering()) {
-          <p class="mb-4 text-xs text-muted">Le glisser-déposer est suspendu lorsqu’un filtre est actif.</p>
+              <!-- Axe du temps -->
+              <div class="relative ml-32 mt-2 h-5 text-xs text-muted" aria-hidden="true">
+                @for (t of ticks(); track t.label + t.pos) {
+                  <span class="absolute capitalize" [style.left.%]="t.pos">{{ t.label }}</span>
+                }
+                @if (todayPos() !== null) {
+                  <span class="absolute -translate-x-1/2 whitespace-nowrap font-semibold text-ink" [style.left.%]="todayPos()">Aujourd’hui</span>
+                }
+              </div>
+            </div>
+          </div>
         }
-        <!-- cdkDropListGroup : permet de glisser une carte d'une colonne à l'autre -->
-        <div cdkDropListGroup class="scroll-thin overflow-x-auto pb-2">
-          <div class="grid auto-cols-[290px] grid-flow-col gap-4 xl:grid-flow-row xl:grid-cols-4">
-            @for (col of visibleColumns(); track col.id) {
-              <section class="flex flex-col gap-3" [attr.aria-label]="col.label">
-                <header class="flex items-center justify-between">
-                  <span class="pill gap-2 px-3 py-1.5 text-sm" [class]="columnMetaFor(col).pill">
-                    <app-icon [name]="columnMetaFor(col).icon" [size]="16" />
-                    {{ col.label }}
-                    <span class="rounded-full bg-ink/10 px-1.5 text-xs">{{ col.tasks.length }}</span>
+      </app-panel>
+
+      <!-- Projets du jour -->
+      <app-panel title="Projets du jour">
+        <div panelActions class="flex items-center gap-2">
+          <button type="button" class="btn-primary h-8 px-3" (click)="creatingProject.set(true)"><app-icon name="plus" [size]="14" /> Nouveau projet</button>
+          <button type="button" class="icon-btn" aria-label="Voir tous les projets" title="Voir tous les projets" (click)="onHeaderMenu('projects')"><app-icon name="maximize" [size]="15" /></button>
+        </div>
+
+        @if (focus().length === 0) {
+          <app-empty-state icon="folder" title="Aucun projet actif" text="Créez un projet pour suivre son avancement ici.">
+            <button type="button" class="btn-primary" (click)="creatingProject.set(true)"><app-icon name="plus" [size]="15" /> Nouveau projet</button>
+          </app-empty-state>
+        } @else {
+          <div class="grid gap-4 p-6 md:grid-cols-2">
+            @for (p of focus(); track p.id) {
+              <article class="card flex cursor-pointer flex-col gap-3 p-4 shadow-xs transition hover:border-ink/30 hover:shadow-md" tabindex="0"
+                       (click)="selectedProjectId.set(p.id)" (keydown.enter)="selectedProjectId.set(p.id)">
+                <header class="flex items-center justify-between gap-2">
+                  <span class="grid size-10 place-items-center rounded-lg bg-surface-2 text-muted"><app-icon name="folder" [size]="18" /></span>
+                  <span class="flex items-center gap-2">
+                    <app-badge [tone]="priorityMeta[p.priority].tone" [icon]="priorityMeta[p.priority].icon">{{ priorityMeta[p.priority].label }}</app-badge>
+                    <app-menu [items]="projectMenu" ariaLabel="Actions du projet" (selected)="onProjectMenu($event, p.id)" />
                   </span>
                 </header>
-
-                <div cdkDropList [cdkDropListData]="col.tasks" [cdkDropListDisabled]="filtering()"
-                     (cdkDropListDropped)="drop($event)" class="flex min-h-20 flex-col gap-3">
-                  @for (task of col.tasks; track task.id) {
-                    <article cdkDrag [cdkDragDisabled]="filtering()" tabindex="0"
-                             class="card cursor-pointer p-4 transition-colors hover:border-primary"
-                             (click)="selected.set(task)" (keydown.enter)="selected.set(task)">
-                      <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-1.5 text-xs text-muted"><app-icon name="link" [size]="14" />{{ task.key }}</span>
-                        <app-badge [tone]="priorityMetaFor(task).tone" icon="flag">{{ priorityMetaFor(task).label }}</app-badge>
-                      </div>
-                      <h3 class="mt-3 text-[15px] font-semibold leading-snug">{{ task.title }}</h3>
-                      <p class="text-sm text-muted">{{ task.project }}</p>
-                      <p class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs">
-                        <app-icon name="calendar" [size]="14" /> Échéance : {{ task.dueDate | date: 'MMMM d, yy' }}
-                      </p>
-                      <footer class="mt-3 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
-                        <span class="flex -space-x-2">
-                          @for (person of task.assignees; track person.name) {
-                            <app-avatar [name]="person.name" [gender]="person.gender" size="sm" class="ring-2 ring-surface" />
-                          }
-                        </span>
-                        <span class="flex items-center gap-1"><app-icon name="message" [size]="14" />{{ task.comments }}</span>
-                        <time [attr.datetime]="task.createdAt">{{ task.createdAt | date: 'MMM dd, y' }}</time>
-                      </footer>
-                    </article>
-                  }
+                <div class="min-w-0">
+                  <h3 class="truncate text-[15px] font-semibold">{{ p.name }}</h3>
+                  <p class="mt-1 line-clamp-2 min-h-10 text-sm text-muted">{{ p.description }}</p>
                 </div>
-
-                <button type="button" class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-line text-sm transition-colors hover:border-primary hover:bg-primary/15 hover:text-primary-strong"
-                        (click)="creating.set(true)">
-                  <app-icon name="plus" [size]="16" /> Nouvelle tâche
-                </button>
-              </section>
+                <app-progress [value]="progress(p.id)" />
+                <footer class="mt-auto flex items-center justify-between">
+                  <app-avatar-stack [people]="projectPeople(p)" [max]="3" />
+                  <span class="flex items-center gap-3 text-xs text-muted">
+                    <span class="inline-flex items-center gap-1" title="Commentaires"><app-icon name="message" [size]="14" />{{ comments(p.id) }}</span>
+                    <span class="inline-flex items-center gap-1" title="Tâches"><app-icon name="layers" [size]="14" />{{ taskTotal(p.id) }}</span>
+                  </span>
+                </footer>
+              </article>
             }
           </div>
-        </div>
-      }
-      @default {
-        <div class="grid place-items-center py-16 text-sm text-muted">La vue {{ viewLabel() }} arrive prochainement.</div>
-      }
-    }
-  </div>
-</app-panel>
+        }
+      </app-panel>
+    </div>
 
-<!-- ============ 3. Modal de création + tiroir de détails ============ -->
-@if (creating()) {
-  <app-task-create-modal [projects]="projects()" [people]="people()" [columns]="columns()" [nextNumber]="nextNumber()"
-                         (created)="addTask($event)" (closed)="creating.set(false)" />
+    <!-- Colonne de droite -->
+    <div class="flex min-w-0 flex-col gap-6">
+      <app-panel title="Équipe">
+        <div panelActions><app-menu [items]="teamMenu" ariaLabel="Actions de l’équipe" (selected)="onTeamMenu($event)" /></div>
+        <ul class="p-2">
+          @for (m of team(); track m.employee.id) {
+            <li>
+              <button type="button" class="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-surface-2/70" (click)="selectedMemberId.set(m.employee.id)">
+                <app-avatar [name]="m.employee.name" [gender]="m.employee.gender" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{{ m.employee.name }}</span>
+                  <span class="block truncate text-xs text-muted">{{ m.employee.role }}</span>
+                </span>
+                <span class="pill tag-gray" title="Tâches ouvertes">{{ m.open }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li><app-empty-state icon="users" title="Aucun membre" text="Ajoutez votre premier membre." /></li>
+          }
+        </ul>
+      </app-panel>
+
+      <app-panel title="Réunions à venir">
+        <div panelActions>
+          <button type="button" class="icon-btn" aria-label="Planifier une réunion" title="Planifier une réunion" (click)="creatingMeeting.set(true)"><app-icon name="plus" [size]="15" /></button>
+        </div>
+        @if (meetings().length === 0) {
+          <app-empty-state icon="calendar" title="Aucune réunion prévue" text="Planifiez une réunion avec votre équipe.">
+            <button type="button" class="btn-primary" (click)="creatingMeeting.set(true)"><app-icon name="plus" [size]="15" /> Planifier</button>
+          </app-empty-state>
+        } @else {
+          <ul class="space-y-3 p-4">
+            @for (m of meetings(); track m.id) {
+              <li>
+                <button type="button" class="card w-full p-4 text-left shadow-xs transition hover:border-ink/30 hover:shadow-md" (click)="selectedMeetingId.set(m.id)">
+                  <span class="block truncate text-sm font-semibold">{{ m.title }}</span>
+                  <span class="mt-1 block text-xs capitalize text-muted">{{ m.date | date: 'EEEE d MMM' }} · {{ m.time }}</span>
+                  <span class="mt-3 flex items-center justify-between">
+                    <app-avatar-stack [people]="attendees(m)" [max]="3" />
+                    <span class="flex items-center gap-3 text-xs text-muted">
+                      <span class="inline-flex items-center gap-1" title="Points à l’ordre du jour"><app-icon name="list" [size]="14" />{{ m.agenda.length }}</span>
+                      @if (m.link) { <span class="inline-flex items-center gap-1" title="Lien de visioconférence"><app-icon name="link" [size]="14" />1</span> }
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </app-panel>
+    </div>
+  </div>
+
+  <!-- ============ 4. Jalons + activité ============ -->
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <app-panel title="Suivi des jalons">
+      <div panelActions><app-tabs [tabs]="ranges" [(value)]="range" ariaLabel="Période du suivi des jalons" /></div>
+      <div class="p-6">
+        <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+          <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-warning"></span> Tâches prévues</span>
+          <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-success"></span> Tâches terminées</span>
+        </div>
+        <div class="flex h-48 items-end" role="img" aria-label="Tâches prévues et terminées par période">
+          @for (b of milestones(); track b.label) {
+            <div class="flex h-full flex-1 items-end justify-center gap-1.5 border-l border-dashed border-line first:border-l-0"
+                 [title]="b.label + ' : ' + b.done + ' terminée(s) sur ' + b.planned + ' prévue(s)'">
+              <div class="flex h-full flex-col items-center justify-end gap-1">
+                <span class="text-[10px] tabular-nums text-muted">{{ b.planned || '' }}</span>
+                <div class="w-3.5 rounded-t-md bg-warning" [style.height.%]="barHeight(b.planned)"></div>
+              </div>
+              <div class="flex h-full flex-col items-center justify-end gap-1">
+                <span class="text-[10px] tabular-nums text-muted">{{ b.done || '' }}</span>
+                <div class="w-3.5 rounded-t-md bg-success" [style.height.%]="barHeight(b.done)"></div>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="mt-2 flex">
+          @for (b of milestones(); track b.label) { <span class="flex-1 text-center text-xs capitalize text-muted">{{ b.label }}</span> }
+        </div>
+      </div>
+    </app-panel>
+
+    <app-panel title="Activité">
+      <ul class="scroll-thin max-h-[22rem] divide-y divide-line/70 overflow-y-auto">
+        @for (e of activity(); track e.id) {
+          <li>
+            <button type="button" class="flex w-full items-start gap-3 px-6 py-3 text-left transition-colors hover:bg-surface-2/70" (click)="openTarget(e.target)">
+              <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-muted"><app-icon [name]="e.icon" [size]="14" /></span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm">
+                  @if (e.actor) { <span class="font-medium">{{ e.actor }}</span> }
+                  {{ e.verb }} <span class="font-medium">« {{ e.subject }} »</span>
+                </span>
+                <span class="block text-xs text-muted">{{ e.at | date: (e.hasTime ? 'd MMM y, HH:mm' : 'd MMM y') }}</span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li><app-empty-state icon="activity" title="Aucune activité" text="Les commentaires, projets et réunions récents apparaîtront ici." /></li>
+        }
+      </ul>
+    </app-panel>
+  </div>
+</div>
+
+<!-- ============ 5. Modals et tiroirs (les mêmes que sur les autres pages) ============ -->
+@if (creatingProject()) {
+  <app-project-create-modal (created)="selectedProjectId.set($event.id)" (closed)="creatingProject.set(false)" />
 }
-@if (selected(); as task) {
-  <app-task-drawer [task]="task" [columnLabel]="columnLabelOf(task)" (closed)="selected.set(null)" (removed)="removeTask($event)" />
+@if (selectedProjectId(); as id) {
+  <app-project-drawer [projectId]="id" (closed)="selectedProjectId.set(null)" />
+}
+@if (pickingTaskProject()) {
+  <app-task-target-modal (chosen)="newTaskProjectId.set($event); pickingTaskProject.set(false)" (closed)="pickingTaskProject.set(false)" />
+}
+@if (newTaskProjectId(); as id) {
+  <app-task-modal [projectId]="id" (closed)="newTaskProjectId.set(null)" />
+}
+@if (openTask(); as t) {
+  <app-task-modal [projectId]="t.projectId" [taskId]="t.taskId" (closed)="openTask.set(null)" />
+}
+@if (creatingMember()) {
+  <app-member-create-modal (created)="selectedMemberId.set($event.id)" (closed)="creatingMember.set(false)" />
+}
+@if (selectedMember(); as m) {
+  <app-member-drawer [employee]="m" (closed)="selectedMemberId.set(null)" (removed)="removeMember($event)" />
+}
+@if (creatingMeeting()) {
+  <app-meeting-modal (created)="selectedMeetingId.set($event.id)" (closed)="creatingMeeting.set(false)" />
+}
+@if (selectedMeetingId(); as id) {
+  <app-meeting-drawer [meetingId]="id" (closed)="selectedMeetingId.set(null)" (openProject)="selectedMeetingId.set(null); selectedProjectId.set($event)" />
 }

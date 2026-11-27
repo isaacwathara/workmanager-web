@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { IconComponent } from './icon.component';
 import type { IconName } from './icons';
 
-export type BadgeTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+export type BadgeTone = 'success' | 'danger' | 'warning' | 'info' | 'violet' | 'neutral';
 
 const TONES: Record<BadgeTone, string> = {
-  success: 'bg-success/15 text-success',
-  danger: 'bg-danger/15 text-danger',
-  warning: 'bg-warning/15 text-warning',
-  info: 'bg-info/15 text-info',
-  neutral: 'bg-surface-2 text-muted',
+  success: 'tag-green',
+  danger: 'tag-red',
+  warning: 'tag-amber',
+  info: 'tag-blue',
+  violet: 'tag-violet',
+  neutral: 'tag-gray',
 };
 
 /** Pastille de statut : <app-badge tone="success" icon="checkCircle">Active</app-badge>. */

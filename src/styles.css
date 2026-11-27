@@ -1,9 +1,16 @@
 /*
  * ============================================================
  *  Styles globaux – Tailwind v4 + design tokens
- *  Palette : base sauge #A8C7A5 (primary). Tout le reste en dérive.
+ *  Thème "neutre" : surfaces blanches, texte quasi noir, action principale NOIRE,
+ *  pastilles pastel (bleu / vert / ambre / violet / rouge) pour les états et les tags.
  *  On utilise des couleurs SÉMANTIQUES (bg-primary, text-muted…) :
  *  jamais de couleur brute dans les pages -> thèmes clair/sombre homogènes.
+ *
+ *  Règles d'arrondis (UNE seule échelle pour toute l'application) :
+ *    - cartes, panneaux      : rounded-xl
+ *    - modals, drawer        : rounded-2xl
+ *    - boutons, champs, onglets : rounded-lg
+ *    - tags, pastilles d'état   : rounded-md (pill) / rounded-full (avatars, points)
  * ============================================================
  */
 @import "tailwindcss";
@@ -13,51 +20,52 @@
 
 /* ---------- 1. Tokens : valeurs selon le thème ---------- */
 :root {
-  /* Neutres teintés de vert (plus de blanc/noir purs) */
-  --app: #eef2ec;        /* fond de l'application */
-  --surface: #fafbf9;    /* cartes, sidebar, champs */
-  --surface-2: #e7ede4;  /* champs, pastilles, survols neutres */
-  --line: #d8e1d5;       /* bordures */
-  --ink: #1d2a1d;       /* texte principal */
-  --muted: #66755f;      /* texte secondaire */
+  --app: #f4f4f5;        /* fond de l'application */
+  --surface: #ffffff;    /* cartes, sidebar, champs */
+  --surface-2: #f4f4f5;  /* champs, pastilles, survols neutres */
+  --line: #e4e4e7;       /* bordures */
+  --ink: #0a0a0a;        /* texte principal */
+  --muted: #71717a;      /* texte secondaire */
 
-  /* Couleurs de marque */
-  --primary: #a8c7a5;        /* BASE du thème */
-  --primary-strong: #46703f; /* texte/icônes d'accent sur fond clair */
-  --on-primary: #172616;     /* texte posé sur --primary */
-  --secondary: #dccfa6;      /* sable */
-  --on-secondary: #2e2712;
-  --tertiary: #e4ae92;       /* argile */
-  --on-tertiary: #3a2012;
+  /* Couleurs de marque : l'action principale est noire */
+  --primary: #0a0a0a;
+  --primary-strong: #0a0a0a;
+  --on-primary: #ffffff;
+  --secondary: #a1a1aa;
+  --on-secondary: #0a0a0a;
+  --tertiary: #8b5cf6;
+  --on-tertiary: #ffffff;
 
-  /* États */
-  --success: #3d8c52;
-  --warning: #c27a1f;
-  --danger: #d0453b;
-  --info: #3d7dbd;
+  /* États / pastels */
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --info: #2563eb;
+  --violet: #7c3aed;
   color-scheme: light;
 }
 
 .dark {
-  --app: #0e1410;
-  --surface: #151c17;
-  --surface-2: #1e2822;
-  --line: #2a362e;
-  --ink: #e6ede4;
-  --muted: #92a08e;
+  --app: #09090b;
+  --surface: #131316;
+  --surface-2: #1c1c20;
+  --line: #2a2a30;
+  --ink: #fafafa;
+  --muted: #a1a1aa;
 
-  --primary: #a8c7a5;
-  --primary-strong: #bcd9b9;
-  --on-primary: #12200f;
-  --secondary: #bfb184;
-  --on-secondary: #221d0c;
-  --tertiary: #d29b80;
-  --on-tertiary: #2c180c;
+  --primary: #fafafa;
+  --primary-strong: #fafafa;
+  --on-primary: #0a0a0a;
+  --secondary: #71717a;
+  --on-secondary: #fafafa;
+  --tertiary: #a78bfa;
+  --on-tertiary: #0a0a0a;
 
-  --success: #5cc078;
-  --warning: #e3a04f;
-  --danger: #f0766c;
-  --info: #6fa6e0;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #60a5fa;
+  --violet: #a78bfa;
   color-scheme: dark;
 }
 
@@ -81,6 +89,7 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
+  --color-violet: var(--violet);
 }
 
 @layer base {
@@ -88,66 +97,94 @@
     @apply bg-app font-sans text-ink antialiased;
   }
   :focus-visible {
-    outline: 2px solid var(--primary-strong);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 }
 
 /* ---------- 3. Briques réutilisables (garantissent l'homogénéité) ---------- */
 @utility card {
-  @apply rounded-2xl border border-line bg-surface;
+  @apply rounded-xl border border-line bg-surface;
 }
 
-/* Petite pastille d'état (statut, priorité…) */
+/* Petite pastille d'état (statut, priorité, tag…) */
 @utility pill {
-  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
+  @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium;
 }
 
+/* --- Boutons : même hauteur, même arrondi partout --- */
 @utility btn {
-  @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
-/* Action principale : fond sauge */
+/* Action principale : NOIR */
 @utility btn-primary {
-  @apply btn bg-primary text-on-primary hover:brightness-95;
+  @apply btn bg-primary text-on-primary hover:opacity-90;
 }
-/* Action secondaire : fond neutre */
+/* Action secondaire : contour */
+@utility btn-outline {
+  @apply btn border border-line bg-surface text-ink shadow-xs hover:bg-surface-2;
+}
+/* Action discrète : fond neutre */
 @utility btn-soft {
   @apply btn bg-surface-2 text-ink hover:bg-line;
 }
-
-/* Bouton "pastille" des barres d'outils (Filter, Previous, Next…) */
-@utility pill-btn {
-  @apply inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface-2 px-5 text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50;
+/* Action destructive */
+@utility btn-danger {
+  @apply btn bg-danger/10 text-danger hover:bg-danger/20;
 }
 
-/* Bouton rond contour primary (import / export) et rond plein (ajouter) */
+/* Anciens noms conservés (pages existantes) -> mêmes styles que les boutons ci-dessus */
+@utility pill-btn {
+  @apply btn-outline;
+}
 @utility circle-btn {
-  @apply grid size-11 shrink-0 place-items-center rounded-full border border-primary-strong/60 text-primary-strong transition-colors hover:bg-primary/20;
+  @apply grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-ink shadow-xs transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility circle-btn-fill {
-  @apply grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition hover:brightness-95;
+  @apply grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-on-primary transition hover:opacity-90;
 }
 
 /* Bouton carré avec icône */
 @utility icon-btn {
-  @apply grid size-9 place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-primary hover:bg-primary/15 hover:text-primary-strong;
+  @apply grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-ink;
 }
 
 /* Champ de formulaire "conteneur" (login) : l'<input> est posé à l'intérieur */
 @utility field {
-  @apply flex h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 transition focus-within:border-primary-strong focus-within:ring-4 focus-within:ring-primary/30;
+  @apply flex h-14 items-center gap-3 rounded-xl border border-line bg-surface px-4 transition focus-within:border-ink focus-within:ring-4 focus-within:ring-ink/10;
 }
 /* Champ simple (formulaires des modals) */
 @utility input-base {
-  @apply h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-primary-strong focus:ring-4 focus:ring-primary/30;
+  @apply h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-ink focus:ring-4 focus:ring-ink/10;
+}
+@utility textarea-base {
+  @apply min-h-24 w-full resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-ink focus:ring-4 focus:ring-ink/10;
 }
 @utility field-error {
   border-color: var(--color-danger) !important;
 }
 
+/* Étiquette de ligne de propriété (icône + libellé), identique en modal / drawer / page */
+@utility prop-label {
+  @apply flex w-32 shrink-0 items-center gap-2 text-sm text-muted;
+}
+
+/* Titre de section en petites capitales */
+@utility section-title {
+  @apply text-xs font-semibold uppercase tracking-wide text-muted;
+}
+
 @utility kbd {
   @apply grid h-5 min-w-5 place-items-center rounded-md bg-surface-2 px-1 text-[11px] font-medium text-muted;
 }
+
+/* --- Tags pastel (assignés, étiquettes) : 5 couleurs, adaptées aux deux thèmes --- */
+@utility tag-blue   { @apply bg-info/12 text-info; }
+@utility tag-green  { @apply bg-success/12 text-success; }
+@utility tag-amber  { @apply bg-warning/15 text-warning; }
+@utility tag-violet { @apply bg-violet/12 text-violet; }
+@utility tag-red    { @apply bg-danger/12 text-danger; }
+@utility tag-gray   { @apply bg-surface-2 text-muted; }
 
 /* Scrollbar fine et discrète */
 @utility scroll-thin {
@@ -168,7 +205,7 @@
 
 /* Animations d'apparition (modal, drawer) */
 @keyframes wm-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
-@keyframes wm-slide { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes wm-slide { from { opacity: 0.6; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes wm-fade { from { opacity: 0; } to { opacity: 1; } }
 @utility animate-pop { animation: wm-pop 180ms ease-out; }
 @utility animate-slide { animation: wm-slide 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }

@@ -1,135 +1,193 @@
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 
+import { AvatarStackComponent } from '../../shared/ui/avatar-stack.component';
 import { AvatarComponent } from '../../shared/ui/avatar.component';
 import { BadgeComponent } from '../../shared/ui/badge.component';
-import { FilterSelectComponent } from '../../shared/ui/filter-select.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import type { IconName } from '../../shared/ui/icons';
+import { MenuComponent, MenuItem } from '../../shared/ui/menu.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 import { PanelComponent } from '../../shared/ui/panel.component';
-import { SearchFieldComponent } from '../../shared/ui/search-field.component';
+import { ProgressComponent } from '../../shared/ui/progress.component';
 import { StatCardComponent } from '../../shared/ui/stat-card.component';
-import { COLUMN_META, PRIORITY_META } from './dashboard.meta';
-import { KanbanColumn, Person, StatCard, Task } from './dashboard.models';
+import { TabsComponent } from '../../shared/ui/tabs.component';
+import { ProjectCreateModalComponent } from '../projects/project-create-modal.component';
+import { ProjectDrawerComponent } from '../projects/project-drawer.component';
+import { PRIORITY_META } from '../projects/project.meta';
+import { ProjectsService } from '../projects/projects.service';
+import { TaskModalComponent } from '../projects/task-modal.component';
+import { MemberCreateModalComponent } from '../team/members/member-create-modal.component';
+import { MemberDrawerComponent } from '../team/members/member-drawer.component';
+import { EmployeesService } from '../team/shared/employees.service';
+import { ACTIVITY_BAR, ACTIVITY_SCALES, MILESTONE_RANGES } from './dashboard.meta';
+import { ActivityScale, ActivityTarget, Meeting, MilestoneRange } from './dashboard.models';
 import { DashboardService } from './dashboard.service';
-import { CreatedTask, TaskCreateModalComponent } from './task-create-modal.component';
-import { TaskDrawerComponent } from './task-drawer.component';
+import { DAY, clampPct, todayIso, toUtc, windowOf } from './dashboard.utils';
+import { MeetingDrawerComponent } from './meeting-drawer.component';
+import { MeetingModalComponent } from './meeting-modal.component';
+import { TaskTargetModalComponent } from './task-target-modal.component';
 
-type ViewId = 'kanban' | 'timeline' | 'spreadsheet' | 'calendar';
+type QuickAction = 'project' | 'task' | 'member' | 'meeting';
 
 /**
- * Tableau de bord : chiffres clés + tableau Kanban (glisser-déposer avec Angular CDK).
- * Même schéma que les autres pages : stat cards -> panel -> barre d'outils -> contenu.
+ * Tableau de bord : raccourcis -> chiffres clés -> carte d'activité / équipe / réunions / projets du jour -> jalons + activité.
+ * Même schéma que les autres pages : tout vient des magasins partagés, et les actions ouvrent les MÊMES
+ * modals et tiroirs (projet, tâche, membre) ; seule la réunion a ses propres modal et tiroir.
  */
 @Component({
   selector: 'app-dashboard',
   imports: [
-    DatePipe, CdkDropListGroup, CdkDropList, CdkDrag, StatCardComponent, PanelComponent, SearchFieldComponent,
-    FilterSelectComponent, IconComponent, AvatarComponent, BadgeComponent, TaskCreateModalComponent, TaskDrawerComponent,
+    DatePipe, PageHeaderComponent, StatCardComponent, PanelComponent, TabsComponent, IconComponent, AvatarComponent, AvatarStackComponent,
+    BadgeComponent, ProgressComponent, MenuComponent, EmptyStateComponent, ProjectCreateModalComponent, ProjectDrawerComponent,
+    TaskModalComponent, TaskTargetModalComponent, MemberCreateModalComponent, MemberDrawerComponent, MeetingModalComponent, MeetingDrawerComponent,
   ],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
   private readonly service = inject(DashboardService);
+  private readonly projects = inject(ProjectsService);
+  private readonly members = inject(EmployeesService);
+  private readonly router = inject(Router);
+
+  // --- Temps (« Actualiser » relit la date du jour) ---
+  protected readonly today = signal(todayIso());
+  protected readonly updatedAt = signal(new Date());
+
+  // --- Sélecteurs de période ---
+  protected readonly scales = ACTIVITY_SCALES;
+  protected readonly ranges = MILESTONE_RANGES;
+  protected readonly scale = signal<string>('month');
+  protected readonly range = signal<string>('6m');
 
   // --- Données ---
-  protected readonly stats = signal<StatCard[]>([]);
-  protected readonly columns = signal<KanbanColumn[]>([]);
-  protected readonly projects = signal<string[]>([]);
-  protected readonly people = signal<Person[]>([]);
+  protected readonly stats = this.service.stats;
+  protected readonly focus = this.service.focusProjects;
+  protected readonly team = this.service.topMembers;
+  protected readonly activity = this.service.activity;
+  protected readonly meetings = computed(() => this.service.upcomingMeetings(this.today()));
+  protected readonly rows = computed(() => this.service.activityRows(this.scale() as ActivityScale, this.today()));
+  protected readonly milestones = computed(() => this.service.milestones(this.range() as MilestoneRange, this.today()));
+  protected readonly milestoneMax = computed(() => Math.max(1, ...this.milestones().map((b) => b.planned)));
+  protected readonly allTeam = this.members.employees;
 
-  // --- Barre d'outils ---
-  protected readonly view = signal<ViewId>('kanban');
-  protected readonly query = signal('');
-  protected readonly priority = signal('');
-  protected readonly showFilters = signal(false);
-  protected readonly priorityOptions = Object.values(PRIORITY_META).map((p) => p.label);
+  /** Repère « aujourd'hui » de la carte d'activité (null = hors de la période affichée). */
+  protected readonly todayPos = computed<number | null>(() => {
+    const w = windowOf(this.scale() as ActivityScale, this.today());
+    const ms = toUtc(this.today()) + DAY / 2;
+    return ms >= w.start && ms < w.end ? clampPct(ms, w) : null;
+  });
+  /** Graduations de l'axe (on masque celle qui chevauche le repère « Aujourd'hui »). */
+  protected readonly ticks = computed(() => {
+    const pos = this.todayPos();
+    return windowOf(this.scale() as ActivityScale, this.today()).ticks.filter((t) => pos === null || Math.abs(t.pos - pos) > 8);
+  });
 
-  // --- Modal / tiroir ---
-  protected readonly creating = signal(false);
-  protected readonly selected = signal<Task | null>(null);
+  // --- Superpositions (modals et tiroirs) ---
+  protected readonly creatingProject = signal(false);
+  protected readonly creatingMember = signal(false);
+  protected readonly creatingMeeting = signal(false);
+  protected readonly pickingTaskProject = signal(false);
+  protected readonly newTaskProjectId = signal<string | null>(null);
+  protected readonly openTask = signal<{ projectId: string; taskId: string } | null>(null);
+  protected readonly selectedProjectId = signal<string | null>(null);
+  protected readonly selectedMemberId = signal<string | null>(null);
+  protected readonly selectedMeetingId = signal<string | null>(null);
+  protected readonly selectedMember = computed(() => {
+    const id = this.selectedMemberId();
+    return id ? this.members.get(id) : undefined;
+  });
 
-  protected readonly views: { id: ViewId; label: string; icon: IconName }[] = [
-    { id: 'kanban', label: 'Kanban', icon: 'kanban' },
-    { id: 'timeline', label: 'Chronologie', icon: 'list' },
-    { id: 'spreadsheet', label: 'Tableau', icon: 'table' },
-    { id: 'calendar', label: 'Calendrier', icon: 'calendar' },
-  ];
-  protected readonly columnMeta = COLUMN_META;
+  // --- Présentation ---
   protected readonly priorityMeta = PRIORITY_META;
+  protected readonly bar = ACTIVITY_BAR;
+  protected readonly quickActions: { id: QuickAction; label: string; icon: IconName; tone: string }[] = [
+    { id: 'project', label: 'Nouveau projet', icon: 'folder', tone: 'tag-gray' },
+    { id: 'task', label: 'Nouvelle tâche', icon: 'checkCircle', tone: 'tag-blue' },
+    { id: 'member', label: 'Ajouter un membre', icon: 'userPlus', tone: 'tag-amber' },
+    { id: 'meeting', label: 'Planifier une réunion', icon: 'calendar', tone: 'tag-green' },
+  ];
+  protected readonly headerMenu: MenuItem[] = [
+    { id: 'refresh', label: 'Actualiser', icon: 'spinner' },
+    { id: 'projects', label: 'Voir les projets', icon: 'folder' },
+    { id: 'members', label: 'Voir les membres', icon: 'users' },
+    { id: 'workload', label: 'Charge de travail', icon: 'layers' },
+  ];
+  protected readonly teamMenu: MenuItem[] = [
+    { id: 'all', label: 'Voir tous les membres', icon: 'users' },
+    { id: 'add', label: 'Ajouter un membre', icon: 'userPlus' },
+  ];
+  protected readonly projectMenu: MenuItem[] = [
+    { id: 'details', label: 'Aperçu rapide', icon: 'eye' },
+    { id: 'open', label: 'Ouvrir la page', icon: 'arrowUpRight' },
+    { id: 'task', label: 'Nouvelle tâche', icon: 'plus' },
+  ];
 
-  /** Un filtre est actif : le glisser-déposer est désactivé (les listes affichées sont des copies). */
-  protected readonly filtering = computed(() => !!this.query().trim() || !!this.priority());
+  protected readonly everyone = computed(() => this.allTeam().map((e) => ({ name: e.name, gender: e.gender })));
 
-  /** Colonnes affichées. Sans filtre, on garde les MÊMES tableaux (indispensable au drag & drop). */
-  protected readonly visibleColumns = computed(() => {
-    if (!this.filtering()) return this.columns();
-    const q = this.query().trim().toLowerCase();
-    return this.columns().map((col) => ({
-      ...col,
-      tasks: col.tasks.filter(
-        (t) =>
-          (!q || `${t.title} ${t.key} ${t.project}`.toLowerCase().includes(q)) &&
-          (!this.priority() || PRIORITY_META[t.priority].label === this.priority()),
-      ),
-    }));
-  });
-
-  /** Numéro de la prochaine tâche (WEB - n). */
-  protected readonly nextNumber = computed(() => {
-    const numbers = this.columns().flatMap((c) => c.tasks.map((t) => parseInt(t.key.replace(/\D/g, ''), 10) || 0));
-    return Math.max(0, ...numbers) + 1;
-  });
-
-  constructor() {
-    this.service
-      .getBoard()
-      .pipe(takeUntilDestroyed())
-      .subscribe((board) => {
-        this.stats.set(board.stats);
-        this.columns.set(board.columns);
-        this.projects.set(board.projects);
-        this.people.set(board.people);
-      });
+  // ---------- Actions ----------
+  protected runQuick(action: QuickAction): void {
+    if (action === 'project') this.creatingProject.set(true);
+    else if (action === 'task') this.pickingTaskProject.set(true);
+    else if (action === 'member') this.creatingMember.set(true);
+    else this.creatingMeeting.set(true);
   }
 
-  /** Déplacement d'une carte : dans la même colonne (ordre) ou vers une autre (statut). */
-  protected drop(event: CdkDragDrop<Task[]>): void {
-    if (event.previousContainer === event.container) {
-      moveItemInArray(event.container.data, event.previousIndex, event.currentIndex);
-    } else {
-      transferArrayItem(event.previousContainer.data, event.container.data, event.previousIndex, event.currentIndex);
-    }
-    // Tableaux modifiés "en place" : on émet une nouvelle référence pour notifier le signal.
-    this.columns.update((cols) => [...cols]);
-    // TODO API : PATCH /api/tasks/{id} { status, position }
+  protected onHeaderMenu(action: string): void {
+    if (action === 'refresh') this.refresh();
+    else if (action === 'projects') void this.router.navigate(['/projets']);
+    else if (action === 'members') void this.router.navigate(['/membres']);
+    else void this.router.navigate(['/teams/workload']);
   }
 
-  protected addTask({ task, columnId }: CreatedTask): void {
-    this.columns.update((cols) => cols.map((c) => (c.id === columnId ? { ...c, tasks: [task, ...c.tasks] } : c)));
+  protected onTeamMenu(action: string): void {
+    if (action === 'all') void this.router.navigate(['/membres']);
+    else this.creatingMember.set(true);
   }
 
-  protected removeTask(id: string): void {
-    this.columns.update((cols) => cols.map((c) => ({ ...c, tasks: c.tasks.filter((t) => t.id !== id) })));
-    this.selected.set(null);
+  protected onProjectMenu(action: string, projectId: string): void {
+    if (action === 'details') this.selectedProjectId.set(projectId);
+    else if (action === 'open') void this.router.navigate(['/projets', projectId]);
+    else this.newTaskProjectId.set(projectId);
   }
 
-  protected columnLabelOf(task: Task): string {
-    return this.columns().find((c) => c.tasks.some((t) => t.id === task.id))?.label ?? '';
+  protected openTarget(target: ActivityTarget): void {
+    if (target.kind === 'project') this.selectedProjectId.set(target.projectId);
+    else if (target.kind === 'task') this.openTask.set({ projectId: target.projectId, taskId: target.taskId });
+    else this.selectedMeetingId.set(target.meetingId);
   }
 
-  protected viewLabel(): string {
-    return this.views.find((v) => v.id === this.view())?.label ?? '';
+  protected removeMember(id: string): void {
+    this.members.remove(id);
+    this.selectedMemberId.set(null);
   }
 
-  protected columnMetaFor(column: KanbanColumn) {
-    return COLUMN_META[column.id];
+  protected refresh(): void {
+    this.today.set(todayIso());
+    this.updatedAt.set(new Date());
   }
 
-  protected priorityMetaFor(task: Task) {
-    return PRIORITY_META[task.priority];
+  // ---------- Helpers de présentation ----------
+  protected progress(projectId: string): number {
+    return this.projects.progressOf(projectId);
   }
+  protected comments(projectId: string): number {
+    return this.service.commentCount(projectId);
+  }
+  protected taskTotal(projectId: string): number {
+    return this.service.taskCount(projectId);
+  }
+  protected barHeight(value: number): number {
+    return (value / this.milestoneMax()) * 85;
+  }
+  protected attendees(m: Meeting) {
+    return m.attendeeIds
+      .map((id) => this.members.get(id))
+      .filter((e): e is NonNullable<typeof e> => !!e)
+      .map((e) => ({ name: e.name, gender: e.gender }));
+  }
+  protected projectPeople = this.service.peopleOf.bind(this.service);
 }

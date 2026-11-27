@@ -1,40 +1,50 @@
 <!-- Voile derrière le drawer (mobile/tablette uniquement) -->
 @if (layout.mobileOpen()) {
-  <div class="fixed inset-0 z-40 bg-black/50 lg:hidden" aria-hidden="true" (click)="layout.closeMobile()"></div>
+  <div class="fixed inset-0 z-40 bg-black/40 lg:hidden" aria-hidden="true" (click)="layout.closeMobile()"></div>
 }
 
 <!-- h-dvh : la sidebar a TOUJOURS la hauteur de l'écran, seul le menu (zone 2) défile. -->
 <aside
   class="group/sb fixed inset-y-0 left-0 z-50 flex h-dvh w-[260px] flex-col border-r border-line bg-surface transition-[transform,width,visibility] duration-200
          max-lg:data-[drawer=closed]:invisible max-lg:data-[drawer=closed]:-translate-x-full
-         lg:relative lg:w-[232px] data-[collapsed=true]:lg:w-[60px]"
+         lg:relative lg:w-[248px] data-[collapsed=true]:lg:w-16"
   [attr.data-collapsed]="layout.collapsed()"
   [attr.data-drawer]="layout.mobileOpen() ? 'open' : 'closed'"
-  aria-label="Main navigation"
+  aria-label="Navigation principale"
 >
-  <!-- ============ 1. HEADER : logo + bouton plier/déplier ============ -->
-  <div class="group/logo relative flex h-14 shrink-0 items-center px-4">
-    <a
-      routerLink="/dashboard"
-      aria-label="WorkManager"
-      class="flex min-w-0 items-center gap-2.5 transition-opacity
-             group-data-[collapsed=true]/sb:lg:group-hover/logo:opacity-0
-             group-data-[collapsed=true]/sb:lg:group-focus-within/logo:opacity-0"
-    >
+  <!-- ============ 1. HEADER : logo (TOUJOURS visible) ============
+       Le logo ne change jamais d'état au survol : plus de disparition / réapparition.
+       Le bouton plier/déplier est une poignée posée sur le bord droit de la sidebar. -->
+  <div class="flex h-14 shrink-0 items-center px-4 group-data-[collapsed=true]/sb:lg:justify-center group-data-[collapsed=true]/sb:lg:px-0">
+    <a routerLink="/dashboard" aria-label="WorkManager" class="flex min-w-0 items-center gap-2.5">
       <app-logo [size]="28" />
       <span [class]="labelCls + ' text-sm font-semibold tracking-tight'">WorkManager</span>
     </a>
 
-    <!-- En mode réduit, le bouton n'apparaît qu'au survol du logo, exactement à sa place. -->
-    <button
-      type="button"
-      (click)="layout.toggleSidebar()"
-      [attr.aria-label]="layout.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-      class="ml-auto grid size-7 place-items-center rounded-lg text-muted transition hover:bg-primary/20 hover:text-primary-strong
-             group-data-[collapsed=true]/sb:lg:absolute group-data-[collapsed=true]/sb:lg:left-4 group-data-[collapsed=true]/sb:lg:ml-0
-             group-data-[collapsed=true]/sb:lg:opacity-0 group-data-[collapsed=true]/sb:lg:group-hover/logo:opacity-100 focus-visible:opacity-100"
-    >
-      <app-icon name="panelLeft" [size]="17" />
+    <!-- Mobile : fermer le drawer -->
+    <button type="button" class="icon-btn ml-auto lg:hidden" aria-label="Fermer la navigation" (click)="layout.closeMobile()">
+      <app-icon name="x" [size]="16" />
+    </button>
+  </div>
+
+  <!-- Poignée desktop : réduit / déplie. Position fixe sur le bord, jamais masquée. -->
+  <button
+    type="button"
+    (click)="layout.toggleSidebar()"
+    [attr.aria-label]="layout.collapsed() ? 'Déplier la barre latérale' : 'Replier la barre latérale'"
+    [appTooltip]="layout.collapsed() ? 'Déplier' : 'Replier'"
+    class="absolute -right-3 top-4 z-10 hidden size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-xs transition-colors hover:bg-surface-2 hover:text-ink lg:grid"
+  >
+    <app-icon name="chevronLeft" [size]="14" [stroke]="2"
+              class="transition-transform duration-200 group-data-[collapsed=true]/sb:lg:rotate-180" />
+  </button>
+
+  <!-- Action principale : créer un projet (ouvre le formulaire de création) -->
+  <div class="shrink-0 px-2.5 pb-2">
+    <button type="button" class="btn-primary w-full group-data-[collapsed=true]/sb:lg:px-0" (click)="newProject()"
+            appTooltip="Nouveau projet" [tooltipEnabled]="layout.collapsed()">
+      <app-icon name="plus" [size]="16" />
+      <span [class]="labelCls">Nouveau projet</span>
     </button>
   </div>
 
@@ -43,10 +53,10 @@
     <button
       type="button"
       (click)="layout.openSearch()"
-      aria-label="Search"
-      appTooltip="Search"
+      aria-label="Rechercher"
+      appTooltip="Rechercher"
       [tooltipEnabled]="layout.collapsed()"
-      class="flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-surface-2/60 px-2.5 text-[13px] text-muted transition-colors hover:border-primary hover:bg-primary/15 hover:text-primary-strong
+      class="flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-muted shadow-xs transition-colors hover:bg-surface-2 hover:text-ink
              group-data-[collapsed=true]/sb:lg:justify-center group-data-[collapsed=true]/sb:lg:px-0"
     >
       <app-icon name="search" [size]="16" />
@@ -58,12 +68,14 @@
   </div>
 
   <!-- ============ 2. MENU PRINCIPAL : seule zone qui défile (scrollbar fine) ============ -->
-  <nav class="scroll-thin min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2.5" aria-label="Primary">
-    <a [routerLink]="'/' + top.path" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }"
-       [class]="rowCls" [appTooltip]="top.label" [tooltipEnabled]="layout.collapsed()">
-      <app-icon [name]="top.icon" [size]="17" />
-      <span [class]="labelCls">{{ top.label }}</span>
-    </a>
+  <nav class="scroll-thin min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2.5" aria-label="Principal">
+    @for (link of main; track link.path) {
+      <a [routerLink]="'/' + link.path" routerLinkActive="is-active" [class]="rowCls"
+         [appTooltip]="link.label" [tooltipEnabled]="layout.collapsed()">
+        <app-icon [name]="link.icon" [size]="17" />
+        <span [class]="labelCls">{{ link.label }}</span>
+      </a>
+    }
 
     @for (group of groups; track group.id) {
       <div>
@@ -81,7 +93,7 @@
           <app-icon
             name="chevronDown"
             [size]="15"
-            class="text-muted transition-transform group-data-[collapsed=true]/sb:lg:hidden"
+            class="transition-transform group-data-[collapsed=true]/sb:lg:hidden"
             [class]="isGroupOpen(group.id) ? 'rotate-180' : ''"
           />
         </button>
@@ -118,7 +130,7 @@
       <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" [size]="17" />
       <span [class]="labelCls + ' flex-1 text-left'">Mode sombre</span>
       <span class="relative h-[18px] w-8 shrink-0 rounded-full transition-colors group-data-[collapsed=true]/sb:lg:hidden"
-            [class]="theme.isDark() ? 'bg-primary-strong' : 'bg-line'" aria-hidden="true">
+            [class]="theme.isDark() ? 'bg-primary' : 'bg-line'" aria-hidden="true">
         <span class="absolute left-0.5 top-0.5 size-3.5 rounded-full bg-surface shadow transition-transform"
               [class]="theme.isDark() ? 'translate-x-3.5' : ''"></span>
       </span>
@@ -129,7 +141,7 @@
       <button
         #userBtn
         type="button"
-        class="mt-1 flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface-2/50 p-1.5 text-left transition-colors hover:border-primary hover:bg-primary/15
+        class="mt-1 flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface p-1.5 text-left shadow-xs transition-colors hover:bg-surface-2
                group-data-[collapsed=true]/sb:lg:justify-center group-data-[collapsed=true]/sb:lg:border-transparent group-data-[collapsed=true]/sb:lg:bg-transparent"
         aria-haspopup="menu"
         [attr.aria-expanded]="menuPos() !== null"
@@ -146,7 +158,7 @@
       </button>
 
       @if (menuPos(); as pos) {
-        <div role="menu" class="fixed z-[70] w-56 rounded-xl border border-line bg-surface p-1.5 shadow-xl animate-pop"
+        <div role="menu" class="fixed z-[90] w-56 rounded-xl border border-line bg-surface p-1.5 shadow-xl animate-pop"
              [style.left.px]="pos.left" [style.bottom.px]="pos.bottom">
           <div class="px-3 py-2">
             <p class="truncate text-[13px] font-medium">{{ user.displayName }}</p>

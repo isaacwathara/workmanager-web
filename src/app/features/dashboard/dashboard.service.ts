@@ -1,64 +1,143 @@
-import { Injectable } from '@angular/core';
-import { Observable, delay, of } from 'rxjs';
-import { Board, KanbanColumn, Person, StatCard } from './dashboard.models';
+import { Injectable, computed, inject } from '@angular/core';
 
-/** Données de démonstration. TODO API : GET /api/dashboard et GET /api/projects/{id}/tasks. */
-const STATS: StatCard[] = [
-  { title: 'Employés actifs', value: 216, delta: '+4', trend: 'up', note: 'Hausse par rapport au mois dernier' },
-  { title: 'Projets actifs', value: 312, delta: '+12', trend: 'up', note: 'Hausse par rapport au mois dernier' },
-  { title: 'Nombre de tâches', value: 184, delta: '-6', trend: 'down', note: 'Baisse par rapport à hier' },
-  { title: 'Objectifs réalisés', value: '84.12%', delta: '+2.4%', trend: 'up', note: 'Hausse par rapport à l’année dernière' },
-];
+import type { AvatarPerson } from '../../shared/ui/avatar-stack.component';
+import { EmployeesService } from '../team/shared/employees.service';
+import { ProjectsService } from '../projects/projects.service';
+import type { Project } from '../projects/project.model';
+import { PRIORITY_RANK } from './dashboard.meta';
+import { ActivityEvent, ActivityRow, ActivityScale, MilestoneBucket, MilestoneRange, StatsSummary } from './dashboard.models';
+import { DAY, clampPct, milestoneBuckets, toUtc, windowOf } from './dashboard.utils';
+import { MeetingsService } from './meetings.service';
 
-const PEOPLE: Person[] = [
-  { name: 'Olivia Brown', gender: 'female' },
-  { name: 'Daniel Smith', gender: 'male' },
-  { name: 'Sarah Collins', gender: 'female' },
-  { name: 'Michael Tan', gender: 'male' },
-  { name: 'Jasmine Dizzy', gender: 'female' },
-  { name: 'Kevin Lee', gender: 'male' },
-];
-const [olivia, daniel, sarah, michael, jasmine, kevin] = PEOPLE;
-
-const COLUMNS: KanbanColumn[] = [
-  {
-    id: 'not-started', label: 'À démarrer',
-    tasks: [
-      { id: 't21', key: 'WEB - 21', title: 'Site web de Partone Consultancy', project: 'Nouvelle page d’accueil', priority: 'urgent', dueDate: '2026-12-21', createdAt: '2026-11-16', comments: 13, assignees: [olivia, daniel, jasmine] },
-      { id: 't68', key: 'WEB - 68', title: 'Maquettes - Page d’accueil', project: 'Nouvelle page d’accueil', priority: 'medium', dueDate: '2026-12-12', createdAt: '2026-11-02', comments: 8, assignees: [sarah] },
-    ],
-  },
-  {
-    id: 'pending', label: 'En attente',
-    tasks: [
-      { id: 't28', key: 'WEB - 28', title: 'Modifier le contenu de la page d’accueil', project: 'Nouvelle page d’accueil', priority: 'urgent', dueDate: '2026-12-23', createdAt: '2026-11-18', comments: 16, assignees: [michael, kevin] },
-    ],
-  },
-  {
-    id: 'completed', label: 'Terminées',
-    tasks: [
-      { id: 't12', key: 'WEB - 12', title: 'Validation du design MTC', project: 'Nouvelle page d’accueil', priority: 'low', dueDate: '2026-11-10', createdAt: '2026-11-04', comments: 10, assignees: [olivia, kevin, sarah] },
-      { id: 't97', key: 'WEB - 97', title: 'Révision des composants Nexa', project: 'UI - Système de design', priority: 'medium', dueDate: '2026-11-29', createdAt: '2026-11-12', comments: 28, assignees: [daniel, michael] },
-    ],
-  },
-  {
-    id: 'under-review', label: 'À valider',
-    tasks: [
-      { id: 't88', key: 'WEB - 88', title: 'V0.1 - Système de composants', project: 'Composants et éléments', priority: 'urgent', dueDate: '2026-12-20', createdAt: '2026-11-06', comments: 14, assignees: [jasmine] },
-    ],
-  },
-];
-
-/** Fournit les données du tableau de bord (simulation avec latence réseau). */
+/**
+ * Tout le tableau de bord est CALCULÉ à partir des magasins existants (projets, tâches, membres, réunions) :
+ * créer un projet ou terminer une tâche ailleurs met le tableau de bord à jour sans rien recharger.
+ *
+ * TODO API : à terme, GET /api/dashboard (stats, activité) remplace ces calculs côté client.
+ */
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
-  getBoard(): Observable<Board> {
-    // structuredClone : le composant modifie les colonnes (drag & drop), on ne touche pas au "mock".
-    return of<Board>({
-      stats: structuredClone(STATS),
-      columns: structuredClone(COLUMNS),
-      projects: ['Nouvelle page d’accueil', 'UI - Système de design', 'Composants et éléments', 'Application mobile'],
-      people: PEOPLE,
-    }).pipe(delay(250));
+  private readonly projects = inject(ProjectsService);
+  private readonly members = inject(EmployeesService);
+  private readonly meetings = inject(MeetingsService);
+
+  /** Chiffres clés (4 cartes du haut). */
+  readonly stats = computed<StatsSummary>(() => {
+    const tasks = this.projects.tasks();
+    return {
+      activeProjects: this.projects.projects().filter((p) => p.status !== 'done').length,
+      tasks: tasks.length,
+      inProgress: tasks.filter((t) => t.status === 'in-progress').length,
+      done: tasks.filter((t) => t.status === 'done').length,
+    };
+  });
+
+  /** Projets « du jour » : actifs, urgents d'abord puis échéance la plus proche. */
+  readonly focusProjects = computed(() =>
+    this.projects
+      .projects()
+      .filter((p) => p.status === 'in-progress' || p.status === 'in-review')
+      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.dueDate.localeCompare(b.dueDate))
+      .slice(0, 4),
+  );
+
+  /** Équipe : les 4 membres avec le plus de tâches ouvertes (à égalité : ordre du référentiel). */
+  readonly topMembers = computed(() => {
+    const load = new Map<string, number>();
+    for (const t of this.projects.tasks()) {
+      if (t.status === 'done') continue;
+      for (const id of t.assigneeIds) load.set(id, (load.get(id) ?? 0) + 1);
+    }
+    return this.members
+      .employees()
+      .map((e) => ({ employee: e, open: load.get(e.id) ?? 0 }))
+      .sort((a, b) => b.open - a.open)
+      .slice(0, 4);
+  });
+
+  /** Réunions à venir (aujourd'hui compris), la plus proche d'abord. */
+  upcomingMeetings(today: string, limit = 3) {
+    return this.meetings
+      .meetings()
+      .filter((m) => m.date >= today)
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+      .slice(0, limit);
+  }
+
+  /** Lignes de la carte d'activité pour la période choisie : un projet = une barre. */
+  activityRows(scale: ActivityScale, today: string): ActivityRow[] {
+    const w = windowOf(scale, today);
+    return this.projects
+      .projects()
+      .filter((p) => p.status !== 'done' && toUtc(p.startDate) < w.end && toUtc(p.dueDate) + DAY > w.start)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .slice(0, 6)
+      .map((p) => {
+        const left = clampPct(toUtc(p.startDate), w);
+        const right = clampPct(toUtc(p.dueDate) + DAY, w);
+        return {
+          projectId: p.id, name: p.name, key: p.key, status: p.status,
+          label: this.currentTaskTitle(p) ?? p.name,
+          progress: this.projects.progressOf(p.id),
+          left, width: Math.max(4, right - left),
+          people: this.peopleOf(p),
+        };
+      });
+  }
+
+  milestones(range: MilestoneRange, today: string): MilestoneBucket[] {
+    return milestoneBuckets(range, today, this.projects.tasks());
+  }
+
+  /** Fil d'activité : commentaires, projets créés, réunions planifiées (déjà survenus), du plus récent au plus ancien. */
+  readonly activity = computed<ActivityEvent[]>(() => {
+    const now = new Date().toISOString();
+    const events: ActivityEvent[] = [];
+    for (const t of this.projects.tasks()) {
+      for (const c of t.comments) {
+        events.push({
+          id: c.id, at: c.createdAt, hasTime: true, icon: 'message', actor: c.authorName, verb: 'a commenté', subject: t.title,
+          target: { kind: 'task', projectId: t.projectId, taskId: t.id },
+        });
+      }
+    }
+    for (const p of this.projects.projects()) {
+      events.push({
+        id: `p-${p.id}`, at: p.createdAt, hasTime: false, icon: 'folder', actor: null, verb: 'Nouveau projet :', subject: p.name,
+        target: { kind: 'project', projectId: p.id },
+      });
+    }
+    for (const m of this.meetings.meetings()) {
+      events.push({
+        id: `m-${m.id}`, at: m.createdAt, hasTime: true, icon: 'calendar', actor: null, verb: 'Réunion planifiée :', subject: m.title,
+        target: { kind: 'meeting', meetingId: m.id },
+      });
+    }
+    return events
+      .filter((e) => e.at <= now)
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 8);
+  });
+
+  // ---------- Présentation (utilisés par le template via la page) ----------
+  /** Messages de toutes les tâches d'un projet. */
+  commentCount(projectId: string): number {
+    return this.projects.tasksOf(projectId).reduce((sum, t) => sum + t.comments.length, 0);
+  }
+
+  taskCount(projectId: string): number {
+    return this.projects.tasksOf(projectId).length;
+  }
+
+  peopleOf(p: Project): AvatarPerson[] {
+    return p.memberIds
+      .map((id) => this.members.get(id))
+      .filter((e): e is NonNullable<typeof e> => !!e)
+      .map((e) => ({ name: e.name, gender: e.gender }));
+  }
+
+  private currentTaskTitle(p: Project): string | undefined {
+    const tasks = this.projects.tasksOf(p.id);
+    return (tasks.find((t) => t.status === 'in-progress') ?? tasks.find((t) => t.status === 'in-review') ?? tasks.find((t) => t.status === 'todo'))?.title;
   }
 }

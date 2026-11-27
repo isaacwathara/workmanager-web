@@ -29,20 +29,20 @@ export class AuthService {
     return this.http.post<void>(`${this.apiBaseUrl}/auth/register`, data);
   }
 
-  /** POST /auth/login -> { accessToken }, puis GET /auth/me avec ce jeton. */
+  /** POST /auth/login -> { token }, puis GET /auth/me avec ce jeton. */
   login(credentials: Credentials): Observable<AuthUser> {
     return this.http
-      .post<{ accessToken: string }>(`${this.apiBaseUrl}/auth/login`, {
+      .post<{ token: string }>(`${this.apiBaseUrl}/auth/login`, {
         email: credentials.email,
         password: credentials.password,
       })
       .pipe(
-        switchMap(({ accessToken }) =>
+        switchMap(({ token }) =>
           this.http
             .get<AuthUser>(`${this.apiBaseUrl}/auth/me`, {
-              headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }),
+              headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
             })
-            .pipe(map((user) => ({ ...user, token: accessToken }))),
+            .pipe(map((user) => ({ ...user, token: token }))),
         ),
         tap((user) => {
           this._user.set(user);

@@ -1,4 +1,8 @@
-<section aria-label="Chiffres clés" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 pb-8">
+<app-page-header title="Charge de travail">
+  <ng-container pageMeta><span>Suivi des heures déclarées par rapport à la capacité de chaque membre</span></ng-container>
+</app-page-header>
+
+<section aria-label="Chiffres clés" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
   <app-stat-card title="Nombre de membres" [value]="stats().total" />
   <app-stat-card title="Surcharge" [value]="stats().over" />
   <app-stat-card title="Dans les objectifs" [value]="stats().target" />
@@ -9,31 +13,18 @@
   <div class="flex flex-wrap items-center gap-3 px-6 py-4">
     <app-search-field placeholder="Rechercher" [(value)]="query" />
 
-    <button type="button" class="pill-btn" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())">
-      <app-icon name="filter" class="text-primary-strong" /> Filtrer
-      @if (activeFilters() > 0) {
-        <span class="grid size-5 place-items-center rounded-full bg-primary-strong text-[11px] text-surface">{{ activeFilters() }}</span>
-      }
-    </button>
+    <app-filter-select label="Département" [options]="departments" [(value)]="department" />
+    <app-filter-select label="Charge" [options]="loads" [(value)]="load" />
+    @if (activeFilters() > 0) {
+      <button type="button" class="text-sm font-medium underline-offset-2 hover:underline" (click)="clearFilters()">Effacer les filtres</button>
+    }
 
     <div class="ml-auto">
-      <button type="button" class="circle-btn-fill" aria-label="Ajouter un membre" title="Ajouter un membre" (click)="creating.set(true)">
-        <app-icon name="plus" [size]="22" />
-      </button>
+      <button type="button" class="btn-primary" (click)="creating.set(true)"><app-icon name="userPlus" [size]="15" /> Ajouter un membre</button>
     </div>
   </div>
 
-  @if (showFilters()) {
-    <div class="flex flex-wrap items-center gap-2 px-6 pb-4">
-      <app-filter-select label="Département" [options]="departments" [(value)]="department" />
-      <app-filter-select label="Charge" [options]="loads" [(value)]="load" />
-      @if (activeFilters() > 0) {
-        <button type="button" class="text-sm font-medium text-primary-strong hover:underline" (click)="clearFilters()">Effacer les filtres</button>
-      }
-    </div>
-  }
-
-  <app-data-table [columns]="columns" [rows]="rows()" [rowId]="rowId" itemLabel="Membre" (rowClick)="selected.set($event)">
+  <app-data-table [columns]="columns" [rows]="rows()" [rowId]="rowId" itemLabel="Membres" [selectable]="false" (rowClick)="selected.set($event)">
     <ng-template appCell="name" let-row>
       <span class="flex items-center gap-3">
         <app-avatar [name]="row.name" [gender]="row.gender" />
@@ -71,17 +62,17 @@
     <ng-template appCell="department" let-row>{{ row.department }}</ng-template>
 
     <ng-template appCell="actions" let-row>
-      <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-primary/20 hover:text-primary-strong"
-              [attr.aria-label]="'Ouvrir les détails de ' + row.name" (click)="selected.set(row); $event.stopPropagation()">
-        <app-icon name="moreVertical" [size]="18" />
+      <button type="button" class="icon-btn" [attr.aria-label]="'Ouvrir les détails de ' + row.name" title="Détails"
+              (click)="selected.set(row); $event.stopPropagation()">
+        <app-icon name="chevronRight" [size]="15" />
       </button>
     </ng-template>
   </app-data-table>
 </app-panel>
 
 @if (creating()) {
-  <app-employee-create-modal (closed)="creating.set(false)" />
+  <app-member-create-modal (closed)="creating.set(false)" />
 }
 @if (selected(); as employee) {
-  <app-employee-drawer [employee]="employee" (closed)="selected.set(null)" (removed)="remove($event)" />
+  <app-member-drawer [employee]="employee" (closed)="selected.set(null)" (removed)="remove($event)" />
 }

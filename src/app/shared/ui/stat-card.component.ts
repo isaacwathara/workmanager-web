@@ -11,13 +11,13 @@ import { IconComponent } from './icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <article class="card h-full p-5">
+    <article class="card h-full p-5 shadow-xs">
       <div class="flex items-start justify-between gap-3">
-        <h3 class="text-base font-medium">{{ title() }}</h3>
-        <app-icon name="info" [size]="20" class="text-primary-strong" />
+        <h3 class="text-sm font-medium text-muted">{{ title() }}</h3>
+        <app-icon name="info" [size]="16" class="text-muted" />
       </div>
 
-      <p class="mt-5 text-3xl font-semibold tracking-tight">
+      <p class="mt-4 text-3xl font-semibold tracking-tight">
         {{ value() }}
         @if (unit()) {
           <span class="text-sm font-normal text-muted">{{ unit() }}</span>

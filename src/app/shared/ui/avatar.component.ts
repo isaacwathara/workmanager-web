@@ -12,14 +12,14 @@ const SIZES: Record<AvatarSize, string> = {
 
 /**
  * Avatar : image selon le genre (fichiers dans /public/assets/img).
- * Sans genre connu, on affiche les initiales (fond primary).
+ * Sans genre connu, on affiche les initiales.
  * Quand l'API fournira des photos, ajouter un input `src` prioritaire.
  */
 @Component({
   selector: 'app-avatar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary/40 text-xs font-semibold text-primary-strong select-none',
+    class: 'inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-xs font-semibold text-ink select-none',
     '[class]': 'sizeClass()',
     role: 'img',
     '[attr.aria-label]': 'name()',

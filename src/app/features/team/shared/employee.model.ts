@@ -7,7 +7,7 @@ import type { IconName } from '../../../shared/ui/icons';
  * Il reflètera le DTO de l'API Spring Boot.
  */
 export type EmployeeStatus = 'active' | 'inactive' | 'vacation';
-export type Department = 'Marketing' | 'Finance' | 'Engineer' | 'HR' | 'IT';
+export type Department = 'Marketing' | 'Finance' | 'Ingénierie' | 'RH' | 'Informatique';
 export type TaskState = 'done' | 'in-progress' | 'none';
 
 export interface Employee {
@@ -30,15 +30,15 @@ export interface Employee {
   task: { title: string; state: TaskState } | null;
 }
 
-export const DEPARTMENTS: Department[] = ['Marketing', 'Finance', 'Engineer', 'HR', 'IT'];
+export const DEPARTMENTS: Department[] = ['Marketing', 'Finance', 'Ingénierie', 'RH', 'Informatique'];
 
 /** Pastille de couleur de chaque département (tokens du thème). */
 export const DEPARTMENT_DOT: Record<Department, string> = {
   Marketing: 'bg-danger',
-  Finance: 'bg-tertiary',
-  Engineer: 'bg-warning',
-  HR: 'bg-success',
-  IT: 'bg-info',
+  Finance: 'bg-violet',
+  Ingénierie: 'bg-warning',
+  RH: 'bg-success',
+  Informatique: 'bg-info',
 };
 
 export const STATUS_META: Record<EmployeeStatus, { label: string; tone: BadgeTone; icon: IconName }> = {
@@ -57,3 +57,11 @@ export const TASK_STATE_META: Record<TaskState, { label: string; icon: IconName;
 export function tenureYears(e: Pick<Employee, 'joiningDate'>): number {
   return Math.max(0, (Date.now() - new Date(e.joiningDate).getTime()) / (365.25 * 86_400_000));
 }
+
+/** Numéro d'employé affiché sur les cartes : e12 -> « 012012 ». */
+export function memberNumber(e: Pick<Employee, 'id'>): string {
+  return String(1000 + (parseInt(e.id.replace(/\D/g, ''), 10) || 0)).padStart(6, '0');
+}
+
+/** Libellés des vues de la page Membres. */
+export type MemberViewId = 'cards' | 'list';

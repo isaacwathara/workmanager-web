@@ -2,20 +2,20 @@
 <div class="scroll-thin overflow-x-auto">
   <table class="w-full min-w-[720px] border-collapse text-left text-sm">
     <thead>
-      <tr class="border-y border-line bg-surface-2/50">
+      <tr class="border-y border-line bg-surface-2/60">
         @if (selectable()) {
           <th class="w-12 px-4 py-3.5">
-            <input type="checkbox" class="size-4 cursor-pointer rounded accent-primary-strong"
-                   aria-label="Select all rows on this page"
+            <input type="checkbox" class="size-4 cursor-pointer rounded accent-primary"
+                   aria-label="Sélectionner toutes les lignes de la page"
                    [checked]="allSelected()" (change)="toggleAll()" />
           </th>
         }
         @for (col of columns(); track col.key) {
-          <th scope="col" class="px-4 py-3.5 text-base font-medium" [class]="col.class ?? ''" [attr.aria-sort]="ariaSort(col)">
+          <th scope="col" class="px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted" [class]="col.class ?? ''" [attr.aria-sort]="ariaSort(col)">
             @if (col.sortable) {
-              <button type="button" class="inline-flex items-center gap-2 hover:text-primary-strong" (click)="toggleSort(col)">
+              <button type="button" class="inline-flex items-center gap-1.5 uppercase hover:text-ink" (click)="toggleSort(col)">
                 {{ col.header }}
-                <app-icon name="sort" [size]="15" [class]="sortKey() === col.key ? 'text-primary-strong' : 'text-muted'" />
+                <app-icon name="sort" [size]="15" [class]="sortKey() === col.key ? 'text-ink' : 'text-muted'" />
               </button>
             } @else {
               {{ col.header }}
@@ -27,12 +27,12 @@
 
     <tbody>
       @for (row of pageRows(); track rowId()(row)) {
-        <tr class="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-primary/10"
-            [class]="selected().has(rowId()(row)) ? 'bg-primary/15' : ''" (click)="rowClick.emit(row)">
+        <tr class="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-surface-2/70"
+            [class]="selected().has(rowId()(row)) ? 'bg-surface-2' : ''" (click)="rowClick.emit(row)">
           @if (selectable()) {
             <td class="px-4 py-3" (click)="$event.stopPropagation()">
-              <input type="checkbox" class="size-4 cursor-pointer rounded accent-primary-strong"
-                     [attr.aria-label]="'Select row'" [checked]="selected().has(rowId()(row))" (change)="toggleRow(row)" />
+              <input type="checkbox" class="size-4 cursor-pointer rounded accent-primary"
+                     [attr.aria-label]="'Sélectionner la ligne'" [checked]="selected().has(rowId()(row))" (change)="toggleRow(row)" />
             </td>
           }
           @for (col of columns(); track col.key) {
@@ -50,31 +50,31 @@
   </table>
 
   @if (pageRows().length === 0) {
-    <p class="px-6 py-14 text-center text-sm text-muted">No {{ itemLabel().toLowerCase() }} found.</p>
+    <p class="px-6 py-14 text-center text-sm text-muted">Aucun élément trouvé.</p>
   }
 </div>
 
 <!-- ============ Pied : compteur, taille de page, navigation ============ -->
 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
-  <p class="text-sm text-muted">{{ fromIndex() }} to {{ toIndex() }} of {{ sorted().length }} {{ itemLabel() }}</p>
+  <p class="text-sm text-muted">{{ fromIndex() }} à {{ toIndex() }} sur {{ sorted().length }} · {{ itemLabel() }}</p>
 
   <div class="flex flex-wrap items-center gap-2">
     <label class="relative inline-flex">
-      <span class="sr-only">Rows per page</span>
-      <select class="h-11 cursor-pointer appearance-none rounded-full border border-line bg-surface-2 pl-5 pr-10 text-sm font-medium transition-colors hover:border-primary hover:bg-primary/15"
+      <span class="sr-only">Lignes par page</span>
+      <select class="h-9 cursor-pointer appearance-none rounded-lg border border-line bg-surface pl-3 pr-9 text-sm font-medium shadow-xs transition-colors hover:bg-surface-2"
               (change)="setPageSize(+$any($event.target).value)">
         @for (size of pageSizes(); track size) {
-          <option [value]="size" [selected]="size === pageSize()">{{ size }} rows</option>
+          <option [value]="size" [selected]="size === pageSize()">{{ size }} lignes</option>
         }
       </select>
-      <app-icon name="chevronDown" [size]="16" class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted" />
+      <app-icon name="chevronDown" [size]="16" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
     </label>
 
-    <button type="button" class="pill-btn" [disabled]="page() === 0" (click)="goTo(-1)">
-      <app-icon name="chevronLeft" [size]="16" /> Previous
+    <button type="button" class="btn-outline" [disabled]="page() === 0" (click)="goTo(-1)">
+      <app-icon name="chevronLeft" [size]="16" /> Précédent
     </button>
-    <button type="button" class="pill-btn" [disabled]="page() >= lastPage()" (click)="goTo(1)">
-      Next <app-icon name="chevronRight" [size]="16" />
+    <button type="button" class="btn-outline" [disabled]="page() >= lastPage()" (click)="goTo(1)">
+      Suivant <app-icon name="chevronRight" [size]="16" />
     </button>
   </div>
 </div>

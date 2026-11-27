@@ -4,13 +4,14 @@ import { AvatarComponent } from '../../../shared/ui/avatar.component';
 import { FilterSelectComponent } from '../../../shared/ui/filter-select.component';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { PanelComponent } from '../../../shared/ui/panel.component';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { SearchFieldComponent } from '../../../shared/ui/search-field.component';
 import { StatCardComponent } from '../../../shared/ui/stat-card.component';
 import { DataTableComponent } from '../../../shared/ui/table/data-table.component';
 import { TableCellDirective } from '../../../shared/ui/table/table-cell.directive';
 import type { TableColumn } from '../../../shared/ui/table/table.models';
-import { EmployeeCreateModalComponent } from '../shared/employee-create-modal.component';
-import { EmployeeDrawerComponent } from '../shared/employee-drawer.component';
+import { MemberCreateModalComponent } from '../members/member-create-modal.component';
+import { MemberDrawerComponent } from '../members/member-drawer.component';
 import { DEPARTMENTS, Employee, TASK_STATE_META } from '../shared/employee.model';
 import { EmployeesService } from '../shared/employees.service';
 import { TONE_BAR, WORKLOAD_FILTERS, workloadPercent, workloadTone } from './workload';
@@ -23,8 +24,9 @@ import { TONE_BAR, WORKLOAD_FILTERS, workloadPercent, workloadTone } from './wor
   selector: 'app-workload',
   imports: [
     StatCardComponent, PanelComponent, SearchFieldComponent, FilterSelectComponent, DataTableComponent, TableCellDirective,
-    AvatarComponent, IconComponent, EmployeeCreateModalComponent, EmployeeDrawerComponent,
+    AvatarComponent, IconComponent, MemberCreateModalComponent, MemberDrawerComponent, PageHeaderComponent,
   ],
+  host: { class: 'flex flex-col gap-4' },
   templateUrl: './workload.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -48,7 +50,12 @@ export class WorkloadComponent {
   protected readonly stats = computed(() => {
     const list = this.all();
     const count = (key: string) => list.filter((e) => WORKLOAD_FILTERS[key].includes(this.toneOf(e))).length;
-    return { total: list.length, over: count('Over capacity'), target: count('On target'), under: count('Under-used') };
+    return {
+      total: list.length,
+      over: count('Surcharge'),
+      target: count('Dans les objectifs'),
+      under: count('Sous-utilisé'),
+    };
   });
 
   protected readonly rows = computed(() => {

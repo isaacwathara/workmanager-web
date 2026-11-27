@@ -25,7 +25,7 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    title: 'Sign in | WorkManager',
+    title: 'Connexion | WorkManager',
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
@@ -40,19 +40,35 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',
-        title: 'Dashboard | WorkManager',
+        title: 'Tableau de bord | WorkManager',
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
-        path: 'teams/employees',
-        title: 'Employees | WorkManager',
-        loadComponent: () =>
-          import('./features/team/employees/employees.component').then((m) => m.EmployeesComponent),
+        path: 'projets',
+        title: 'Projets | WorkManager',
+        loadComponent: () => import('./features/projects/projects.component').then((m) => m.ProjectsComponent),
       },
       {
+        path: 'projets/:id',
+        title: 'Détails du projet | WorkManager',
+        loadComponent: () => import('./features/projects/project-detail.component').then((m) => m.ProjectDetailComponent),
+      },
+      {
+        path: 'membres',
+        title: 'Membres | WorkManager',
+        loadComponent: () => import('./features/team/members/members.component').then((m) => m.MembersComponent),
+      },
+      {
+        path: 'membres/:id',
+        title: 'Profil du membre | WorkManager',
+        loadComponent: () => import('./features/team/members/member-detail.component').then((m) => m.MemberDetailComponent),
+      },
+      // Ancienne adresse conservée (favoris, liens existants).
+      { path: 'teams/employees', redirectTo: 'membres' },
+      {
         path: 'teams/workload',
-        title: 'Workload | WorkManager',
+        title: 'Charge de travail | WorkManager',
         loadComponent: () =>
           import('./features/team/workload/workload.component').then((m) => m.WorkloadComponent),
       },

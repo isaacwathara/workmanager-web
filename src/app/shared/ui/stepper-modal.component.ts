@@ -20,12 +20,12 @@ import { ModalComponent } from './modal.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal [title]="title()" (closed)="closed.emit()">
-      <ol class="mb-6 flex items-center" aria-label="Steps">
+      <ol class="mb-6 flex items-center" aria-label="Étapes">
         @for (label of steps(); track label; let i = $index; let last = $last) {
           <li class="flex items-center gap-2" [attr.aria-current]="i === step() ? 'step' : null">
             <span
               class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold"
-              [class]="i < step() ? 'bg-primary text-on-primary' : i === step() ? 'bg-primary-strong text-surface' : 'bg-surface-2 text-muted'"
+              [class]="i < step() ? 'bg-primary/15 text-ink' : i === step() ? 'bg-primary text-on-primary' : 'bg-surface-2 text-muted'"
             >
               @if (i < step()) {
                 <app-icon name="check" [size]="13" [stroke]="2.5" />
@@ -44,13 +44,13 @@ import { ModalComponent } from './modal.component';
       <ng-content />
 
       <div modalFooter class="flex items-center justify-between gap-3">
-        <button type="button" class="btn-soft" [disabled]="step() === 0" (click)="step.set(step() - 1)">Back</button>
+        <button type="button" class="btn-outline" [disabled]="step() === 0" (click)="step.set(step() - 1)">Retour</button>
         @if (isLast()) {
           <button type="button" class="btn-primary" [disabled]="!canContinue() || loading()" (click)="submitted.emit()">
-            {{ loading() ? 'Saving…' : submitLabel() }}
+            {{ loading() ? 'Enregistrement…' : submitLabel() }}
           </button>
         } @else {
-          <button type="button" class="btn-primary" [disabled]="!canContinue()" (click)="step.set(step() + 1)">Continue</button>
+          <button type="button" class="btn-primary" [disabled]="!canContinue()" (click)="step.set(step() + 1)">Continuer</button>
         }
       </div>
     </app-modal>
@@ -61,7 +61,7 @@ export class StepperModalComponent {
   readonly steps = input.required<readonly string[]>();
   readonly step = model(0);
   readonly canContinue = input(true);
-  readonly submitLabel = input('Create');
+  readonly submitLabel = input('Créer');
   readonly loading = input(false);
   readonly closed = output<void>();
   readonly submitted = output<void>();

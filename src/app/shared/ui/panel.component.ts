@@ -11,8 +11,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <section class="card overflow-hidden">
       @if (title()) {
-        <header class="flex items-center justify-between gap-3 border-b border-line px-6 py-5">
-          <h2 class="text-xl font-semibold tracking-tight">{{ title() }}</h2>
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+          <h2 class="text-base font-semibold tracking-tight">{{ title() }}</h2>
           <ng-content select="[panelActions]" />
         </header>
       }

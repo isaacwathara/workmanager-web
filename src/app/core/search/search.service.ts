@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { IconName } from '../../shared/ui/icons';
-import { FOOTER_LINKS, NAV_GROUPS, NAV_TOP } from '../navigation/nav.config';
+import { FOOTER_LINKS, NAV_GROUPS, NAV_MAIN } from '../navigation/nav.config';
 
 export type SearchGroupLabel = 'Pages' | 'Membres' | 'Projets';
 
@@ -31,7 +31,7 @@ const MOCK_MEMBERS: SearchItem[] = [
   hint: role,
   group: 'Membres' as const,
   icon: 'user' as const,
-  route: '/teams/employees',
+  route: '/membres',
 }));
 
 const MOCK_PROJECTS: SearchItem[] = [
@@ -44,12 +44,12 @@ const MOCK_PROJECTS: SearchItem[] = [
   hint: key,
   group: 'Projets' as const,
   icon: 'folder' as const,
-  route: '/dashboard',
+  route: '/projets',
 }));
 
 /** Pages déduites automatiquement de la config de navigation. */
 const PAGE_ITEMS: SearchItem[] = [
-  { ...NAV_TOP, hint: 'Principal' },
+  ...NAV_MAIN.map((l) => ({ ...l, hint: 'Principal' })),
   ...NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, hint: g.label, icon: g.icon }))),
   ...FOOTER_LINKS.map((l) => ({ ...l, hint: 'Compte' })),
 ].map((p) => ({
@@ -63,7 +63,7 @@ const PAGE_ITEMS: SearchItem[] = [
 
 const ALL_ITEMS: SearchItem[] = [...PAGE_ITEMS, ...MOCK_MEMBERS, ...MOCK_PROJECTS];
 
-const SUGGESTED_IDS = ['page:dashboard', 'page:teams/employees', 'page:teams/workload', 'project:WEB-21'];
+const SUGGESTED_IDS = ['page:dashboard', 'page:projets', 'page:membres', 'page:teams/workload'];
 
 /** Normalise : minuscules + sans accents, pour une recherche tolérante. */
 const normalize = (s: string): string =>

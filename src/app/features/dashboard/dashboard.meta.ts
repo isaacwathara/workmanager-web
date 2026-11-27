@@ -1,19 +1,28 @@
-import type { BadgeTone } from '../../shared/ui/badge.component';
-import type { IconName } from '../../shared/ui/icons';
-import type { ColumnId, TaskPriority } from './dashboard.models';
+import type { TabItem } from '../../shared/ui/tabs.component';
+import type { WorkStatus } from '../projects/project.model';
 
-/** Apparence de chaque colonne (couleurs sémantiques = adaptées aux deux thèmes). */
-export const COLUMN_META: Record<ColumnId, { icon: IconName; pill: string }> = {
-  'not-started': { icon: 'clock', pill: 'bg-surface-2 text-ink' },
-  pending: { icon: 'target', pill: 'bg-danger/15 text-danger' },
-  completed: { icon: 'checkCircle', pill: 'bg-success/15 text-success' },
-  'under-review': { icon: 'zap', pill: 'bg-info/15 text-info' },
+/** Sélecteurs de période (mêmes onglets segmentés que partout). */
+export const ACTIVITY_SCALES: TabItem[] = [
+  { id: 'week', label: 'Semaine' },
+  { id: 'month', label: 'Mois' },
+  { id: 'quarter', label: 'Trimestre' },
+  { id: 'year', label: 'Année' },
+];
+
+export const MILESTONE_RANGES: TabItem[] = [
+  { id: '1m', label: '1 mois' },
+  { id: '3m', label: '3 mois' },
+  { id: '6m', label: '6 mois' },
+  { id: '12m', label: '1 an' },
+];
+
+/** Couleur des barres de la carte d'activité selon le statut du projet (tokens du thème, clair + sombre). */
+export const ACTIVITY_BAR: Record<WorkStatus, string> = {
+  todo: 'tag-gray ring-1 ring-line',
+  'in-progress': 'tag-blue ring-1 ring-info/30',
+  'in-review': 'tag-amber ring-1 ring-warning/30',
+  done: 'tag-green ring-1 ring-success/30',
 };
 
-export const PRIORITY_META: Record<TaskPriority, { label: string; tone: BadgeTone }> = {
-  urgent: { label: 'Urgente', tone: 'danger' },
-  medium: { label: 'Moyenne', tone: 'info' },
-  low: { label: 'Faible', tone: 'success' },
-};
-
-export const PRIORITIES = Object.keys(PRIORITY_META) as TaskPriority[];
+/** Ordre d'affichage des projets « du jour » : urgents d'abord. */
+export const PRIORITY_RANK = { urgent: 0, medium: 1, low: 2 } as const;

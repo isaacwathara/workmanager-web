@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { IconComponent } from './icon.component';
 
 /**
- * Filtre "pastille" (Role, Status…) basé sur un <select> natif (accessible, clavier OK).
+ * Filtre (Rôle, Statut…) basé sur un <select> natif (accessible, clavier OK).
  * `value` est un model() : double liaison -> <app-filter-select [(value)]="role" />
  * Valeur vide = "pas de filtre".
  */
@@ -14,7 +14,7 @@ import { IconComponent } from './icon.component';
     <label class="relative inline-flex">
       <span class="sr-only">{{ label() }}</span>
       <select
-        class="h-11 cursor-pointer appearance-none rounded-full border border-line bg-surface-2 pl-5 pr-10 text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary/15"
+        class="h-9 cursor-pointer appearance-none rounded-lg border border-line bg-surface pl-3 pr-9 text-sm font-medium text-ink shadow-xs transition-colors hover:bg-surface-2"
         [value]="value()"
         (change)="value.set($any($event.target).value)"
       >
@@ -23,7 +23,7 @@ import { IconComponent } from './icon.component';
           <option [value]="option">{{ option }}</option>
         }
       </select>
-      <app-icon name="chevronDown" [size]="16" class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted" />
+      <app-icon name="chevronDown" [size]="16" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
     </label>
   `,
 })

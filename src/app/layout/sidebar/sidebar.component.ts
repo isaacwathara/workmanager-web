@@ -7,7 +7,7 @@ import { filter, map } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { LayoutService } from '../../core/layout/layout.service';
-import { FOOTER_LINKS, NAV_GROUPS, NAV_TOP } from '../../core/navigation/nav.config';
+import { FOOTER_LINKS, NAV_GROUPS, NAV_MAIN } from '../../core/navigation/nav.config';
 import { ThemeService } from '../../core/theme/theme.service';
 import { TooltipDirective } from '../../shared/directives/tooltip.directive';
 import { AvatarComponent } from '../../shared/ui/avatar.component';
@@ -19,7 +19,7 @@ import { LogoComponent } from '../../shared/ui/logo.component';
  *
  * Trois modes pilotés par LayoutService :
  *  - desktop déplié  : 232px, icônes + libellés
- *  - desktop réduit  : 60px, icônes seules + infobulle au survol
+ *  - desktop réduit  : 64px, icônes seules + infobulle au survol
  *  - mobile/tablette : drawer par-dessus le contenu
  *
  * Astuce Tailwind : l'<aside> porte `group/sb` + l'attribut data-collapsed ; les enfants
@@ -38,23 +38,23 @@ export class SidebarComponent {
   private readonly router = inject(Router);
 
   // --- Données de navigation (config statique) ---
-  protected readonly top = NAV_TOP;
+  protected readonly main = NAV_MAIN;
   protected readonly groups = NAV_GROUPS;
   protected readonly footerLinks = FOOTER_LINKS;
 
   // --- Classes Tailwind partagées (évitent de répéter des chaînes très longues) ---
   /** Libellé : masqué quand la sidebar est réduite sur desktop. */
   protected readonly labelCls = 'truncate group-data-[collapsed=true]/sb:lg:hidden';
-  /** Ligne de menu de premier niveau. Survol = teinte primary + texte accentué (pas de gris). */
+  /** Ligne de menu de premier niveau. Survol = fond neutre ; page active = fond neutre + texte gras. */
   protected readonly rowCls =
-    'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink/80 transition-colors hover:bg-primary/20 hover:text-primary-strong ' +
+    'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-ink ' +
     'group-data-[collapsed=true]/sb:lg:justify-center group-data-[collapsed=true]/sb:lg:px-0 ' +
-    '[&.is-active]:bg-primary/35 [&.is-active]:font-semibold [&.is-active]:text-primary-strong';
+    '[&.is-active]:bg-surface-2 [&.is-active]:font-medium [&.is-active]:text-ink';
   /** Sous-lien : trait vertical à gauche, accentué quand la page est active. */
   protected readonly subCls =
-    'relative flex h-8 items-center rounded-md pl-3.5 text-[13px] text-ink/70 transition-colors hover:bg-primary/15 hover:text-primary-strong ' +
+    'relative flex h-8 items-center rounded-md pl-3.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-ink ' +
     'before:absolute before:-left-px before:top-1 before:bottom-1 before:w-0.5 before:rounded-full ' +
-    '[&.is-active]:font-semibold [&.is-active]:text-primary-strong [&.is-active]:before:bg-primary-strong';
+    '[&.is-active]:font-medium [&.is-active]:text-ink [&.is-active]:before:bg-ink';
 
   // --- Groupes repliables ---
   private readonly url = toSignal(
@@ -121,6 +121,12 @@ export class SidebarComponent {
         ? { left: r.right + 8, bottom: window.innerHeight - r.bottom }
         : { left: r.left, bottom: window.innerHeight - r.top + 8 },
     );
+  }
+
+  /** Raccourci « Nouveau projet » : ouvre la page Projets avec le formulaire de création déjà affiché. */
+  protected newProject(): void {
+    this.layout.closeMobile();
+    void this.router.navigate(['/projets'], { queryParams: { nouveau: Date.now() } });
   }
 
   protected signOut(): void {
